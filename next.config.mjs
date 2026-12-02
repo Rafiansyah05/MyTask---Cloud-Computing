@@ -10,6 +10,11 @@ const securityHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  env: {
+    DATA_S3_BUCKET: process.env.DATA_S3_BUCKET ?? "",
+    DATA_S3_REGION: process.env.DATA_S3_REGION ?? "",
+    DATA_S3_ENDPOINT: process.env.DATA_S3_ENDPOINT ?? "",
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

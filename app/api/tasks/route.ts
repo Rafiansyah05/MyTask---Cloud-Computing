@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     const status = searchParams.get("status") || undefined;
     const priority = searchParams.get("priority") || undefined;
 
-    const tasks = store.getTasks({ courseId, status, priority });
+    const tasks = await store.getTasks({ courseId, status, priority });
     return successResponse(tasks, "Daftar tugas berhasil diambil");
   } catch (error) {
     return serverError(error);
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       return errorResponse(validation.error, 400);
     }
 
-    const result = store.createTask(validation.data);
+    const result = await store.createTask(validation.data);
     if (!result.success) {
       return errorResponse(result.error || "Gagal menambahkan tugas", result.status);
     }

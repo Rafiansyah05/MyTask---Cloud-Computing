@@ -19,7 +19,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
       return errorResponse(validation.error, 400);
     }
 
-    const result = store.updateSubtask(id, validation.data);
+    const result = await store.updateSubtask(id, validation.data);
     if (!result.success) {
       return errorResponse(result.error || "Gagal memperbarui subtugas", result.status);
     }
@@ -33,7 +33,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
 export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
-    const result = store.deleteSubtask(id);
+    const result = await store.deleteSubtask(id);
     if (!result.success) {
       return errorResponse(result.error || "Gagal menghapus subtugas", result.status);
     }

@@ -50,10 +50,36 @@ Dibuat untuk memenuhi spesifikasi **Tugas 9 — Komputasi Awan dan Terdistribusi
 - **Frontend:** React + TypeScript + Tailwind CSS
 - **Backend:** Node.js Route Handlers (`app/api/**/route.ts`)
 - **Runtime:** Node.js (bukan Edge Runtime)
-- **Data Store:** In-memory JavaScript Data Store (`lib/store.ts`) dengan pola singleton pada `globalThis` untuk mencegah data reset saat hot reload development.
+- **Data Store:** JSON data store (`lib/store.ts`) di atas lapisan penyimpanan (`lib/storage.ts`) dengan dua pilihan: file lokal `data/mytask.json` atau objek `mytask.json` di bucket AWS S3.
 
-### Batasan Penting Penyimpanan In-Memory
-Aplikasi ini sengaja tidak menggunakan database eksternal/SQL/ORM sesuai ketentuan tugas. Data disimpan dalam memori proses Node.js yang diinisialisasi dari data seed (`lib/seed.ts`). Ketika proses server dimatikan atau di-restart, data akan kembali ke data seed awal.
+### Penyimpanan Data (JSON)
+Aplikasi ini sengaja tidak menggunakan database eksternal/SQL/ORM sesuai ketentuan tugas. Data awal di-hardcode di `lib/seed.ts`, lalu setiap tambah, ubah, dan hapus langsung ditulis ke satu berkas JSON, sehingga data tidak hilang saat refresh atau restart.
+
+| Mode | Dipakai saat | Lokasi data |
+|---|---|---|
+| File lokal | Development, EC2/VPS | `data/mytask.json` (folder bisa diubah dengan `DATA_DIR`) |
+| AWS S3 | AWS Amplify Hosting (disk server tidak permanen) | `s3://<DATA_S3_BUCKET>/mytask.json` |
+
+Mode S3 aktif otomatis jika variabel `DATA_S3_BUCKET` diisi.
+
+### Deploy di AWS Amplify (penyimpanan S3)
+Amplify Hosting menjalankan aplikasi di server yang disk-nya read-only dan bisa berganti kapan saja, jadi penyimpanan file lokal tidak bertahan. Gunakan S3:
+
+1. Buat bucket S3 (Block Public Access tetap aktif). Tidak perlu mengunggah apa pun; berkas `mytask.json` dibuat otomatis dari data seed saat pertama diakses.
+2. Di Amplify, buka **Hosting, IAM roles, Compute role**, buat atau pilih role untuk compute SSR, lalu beri policy berikut (ganti `NAMA-BUCKET`):
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": "arn:aws:s3:::NAMA-BUCKET" },
+       { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"], "Resource": "arn:aws:s3:::NAMA-BUCKET/mytask.json" }
+     ]
+   }
+   ```
+3. Di Amplify, buka **Hosting, Environment variables**, lalu tambahkan `DATA_S3_BUCKET` (nama bucket) dan `DATA_S3_REGION` (misalnya `ap-southeast-1`). Variabel ini dibaca saat build, jadi **redeploy** setelah mengisinya.
+4. Jika data tidak tersimpan, cek **Logs** di Amplify. Error `AccessDenied` berarti policy pada langkah 2 belum benar.
+
+Batasan: tidak ada penguncian antar-instance. Jika dua orang menyimpan pada detik yang sama dari dua server berbeda, perubahan terakhir yang menang.
 
 ---
 

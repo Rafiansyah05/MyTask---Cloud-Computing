@@ -11,7 +11,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
-    const task = store.getTaskById(id);
+    const task = await store.getTaskById(id);
     if (!task) {
       return errorResponse("Tugas tidak ditemukan", 404);
     }
@@ -33,7 +33,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
       return errorResponse(validation.error, 400);
     }
 
-    const result = store.updateTask(id, validation.data);
+    const result = await store.updateTask(id, validation.data);
     if (!result.success) {
       return errorResponse(result.error || "Gagal memperbarui tugas", result.status);
     }
@@ -47,7 +47,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
 export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
-    const result = store.deleteTask(id);
+    const result = await store.deleteTask(id);
     if (!result.success) {
       return errorResponse(result.error || "Gagal menghapus tugas", result.status);
     }

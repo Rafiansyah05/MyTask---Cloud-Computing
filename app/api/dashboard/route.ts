@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    return successResponse(store.getDashboardSummary(), "Data ringkasan dashboard berhasil dimuat");
+    return successResponse(await store.getDashboardSummary(), "Data ringkasan dashboard berhasil dimuat");
   } catch (error) {
     return serverError(error);
   }

@@ -11,11 +11,11 @@ type RouteContext = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, { params }: RouteContext) {
   try {
     const { id: taskId } = await params;
-    if (!store.getTaskById(taskId)) {
+    if (!(await store.getTaskById(taskId))) {
       return errorResponse("Tugas induk tidak ditemukan", 404);
     }
 
-    return successResponse(store.getSubtasksByTaskId(taskId), "Daftar subtugas berhasil diambil");
+    return successResponse(await store.getSubtasksByTaskId(taskId), "Daftar subtugas berhasil diambil");
   } catch (error) {
     return serverError(error);
   }
@@ -32,7 +32,7 @@ export async function POST(request: Request, { params }: RouteContext) {
       return errorResponse(validation.error, 400);
     }
 
-    const result = store.createSubtask(taskId, validation.data);
+    const result = await store.createSubtask(taskId, validation.data);
     if (!result.success) {
       return errorResponse(result.error || "Gagal menambahkan subtugas", result.status);
     }

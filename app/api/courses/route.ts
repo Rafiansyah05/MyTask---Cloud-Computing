@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    return successResponse(store.getCourses(), "Daftar mata kuliah berhasil diambil");
+    return successResponse(await store.getCourses(), "Daftar mata kuliah berhasil diambil");
   } catch (error) {
     return serverError(error);
   }
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       return errorResponse(validation.error, 400);
     }
 
-    const result = store.createCourse(validation.data);
+    const result = await store.createCourse(validation.data);
     if (!result.success) {
       return errorResponse(result.error || "Gagal menambahkan mata kuliah", result.status);
     }

@@ -11,7 +11,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
-    const course = store.getCourseById(id);
+    const course = await store.getCourseById(id);
     if (!course) {
       return errorResponse("Mata kuliah tidak ditemukan", 404);
     }
@@ -33,7 +33,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
       return errorResponse(validation.error, 400);
     }
 
-    const result = store.updateCourse(id, validation.data);
+    const result = await store.updateCourse(id, validation.data);
     if (!result.success) {
       return errorResponse(result.error || "Gagal memperbarui mata kuliah", result.status);
     }
@@ -47,7 +47,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
 export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
-    const result = store.deleteCourse(id);
+    const result = await store.deleteCourse(id);
     if (!result.success) {
       return errorResponse(result.error || "Gagal menghapus mata kuliah", result.status);
     }

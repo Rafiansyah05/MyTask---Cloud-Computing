@@ -20,3 +20,8 @@ export function errorResponse(message: string, status: number = 400) {
     { status }
   );
 }
+
+export function serverError(error: unknown) {
+  console.error(error);
+  return errorResponse("Terjadi kesalahan pada server", 500);
+}

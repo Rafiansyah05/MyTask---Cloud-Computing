@@ -1,5 +1,9 @@
 import { Course, TaskWithDetails, Subtask, DashboardSummary } from "@/types";
 
+export function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
 async function fetcher<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...options,

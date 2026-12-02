@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Check, Pencil, Trash2, Plus } from "lucide-react";
-import { api } from "@/lib/api-client";
+import { api, getErrorMessage } from "@/lib/api-client";
 import { TaskWithDetails, Subtask, TaskStatus, TaskPriority, Course } from "@/types";
 import {
   computeDaysRemaining,
@@ -72,7 +72,7 @@ export default function TaskDetailPage() {
   const [isDeleteTaskOpen, setIsDeleteTaskOpen] = useState(false);
   const [deletingTask, setDeletingTask] = useState(false);
 
-  const fetchTaskData = async () => {
+  const fetchTaskData = useCallback(async () => {
     if (!taskId) return;
     try {
       setLoading(true);
@@ -83,16 +83,16 @@ export default function TaskDetailPage() {
       ]);
       setTask(taskRes);
       setCourses(coursesRes);
-    } catch (err: any) {
-      setError(err.message || "Gagal memuat detail tugas");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal memuat detail tugas"));
     } finally {
       setLoading(false);
     }
-  };
+  }, [taskId]);
 
   useEffect(() => {
     fetchTaskData();
-  }, [taskId]);
+  }, [fetchTaskData]);
 
   const handleTaskStatusChange = async (newStatus: TaskStatus) => {
     if (!task || task.status === newStatus) return;
@@ -100,8 +100,8 @@ export default function TaskDetailPage() {
       const updated = await api.updateTask(task.id, { status: newStatus });
       setTask(updated);
       showToast({ type: "success", message: `Status tugas diubah menjadi "${newStatus}".` });
-    } catch (err: any) {
-      setError(err.message || "Gagal memperbarui status tugas");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal memperbarui status tugas"));
     }
   };
 
@@ -127,8 +127,8 @@ export default function TaskDetailPage() {
       setTask(updated);
       setIsEditTaskModalOpen(false);
       showToast({ type: "success", message: "Informasi tugas berhasil diperbarui." });
-    } catch (err: any) {
-      setError(err.message || "Gagal memperbarui tugas");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal memperbarui tugas"));
     } finally {
       setUpdatingTask(false);
     }
@@ -140,8 +140,8 @@ export default function TaskDetailPage() {
       setDeletingTask(true);
       await api.deleteTask(task.id);
       router.push("/tasks");
-    } catch (err: any) {
-      setError(err.message || "Gagal menghapus tugas");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal menghapus tugas"));
       setIsDeleteTaskOpen(false);
       setDeletingTask(false);
     }
@@ -157,8 +157,8 @@ export default function TaskDetailPage() {
       showToast({ type: "success", message: "Subtugas baru berhasil ditambahkan." });
       const refreshed = await api.getTask(task.id);
       setTask(refreshed);
-    } catch (err: any) {
-      setError(err.message || "Gagal menambahkan subtugas");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal menambahkan subtugas"));
     } finally {
       setAddingSubtask(false);
     }
@@ -171,8 +171,8 @@ export default function TaskDetailPage() {
       await api.updateSubtask(subtask.id, { status: nextStatus });
       const refreshed = await api.getTask(task.id);
       setTask(refreshed);
-    } catch (err: any) {
-      setError(err.message || "Gagal memperbarui status subtugas");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal memperbarui status subtugas"));
     }
   };
 
@@ -191,8 +191,8 @@ export default function TaskDetailPage() {
       showToast({ type: "success", message: "Judul subtugas berhasil diperbarui." });
       const refreshed = await api.getTask(task.id);
       setTask(refreshed);
-    } catch (err: any) {
-      setError(err.message || "Gagal memperbarui subtugas");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal memperbarui subtugas"));
     } finally {
       setUpdatingSubtask(false);
     }
@@ -207,8 +207,8 @@ export default function TaskDetailPage() {
       showToast({ type: "success", message: "Subtugas berhasil dihapus." });
       const refreshed = await api.getTask(task.id);
       setTask(refreshed);
-    } catch (err: any) {
-      setError(err.message || "Gagal menghapus subtugas");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal menghapus subtugas"));
       setSubtaskToDelete(null);
     } finally {
       setDeletingSubtask(false);

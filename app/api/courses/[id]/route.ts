@@ -1,73 +1,59 @@
 import { store } from "@/lib/store";
-import { successResponse, errorResponse } from "@/lib/api-response";
+import { validateCourseUpdate } from "@/lib/validations";
+import { readJsonBody } from "@/lib/request";
+import { successResponse, errorResponse, serverError } from "@/lib/api-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(
-  request: Request,
-  props: { params: Promise<{ id: string }> }
-) {
-  try {
-    const params = await Promise.resolve(props.params);
-    const { id } = params;
+type RouteContext = { params: Promise<{ id: string }> };
 
+export async function GET(_request: Request, { params }: RouteContext) {
+  try {
+    const { id } = await params;
     const course = store.getCourseById(id);
     if (!course) {
       return errorResponse("Mata kuliah tidak ditemukan", 404);
     }
 
     return successResponse(course, "Detail mata kuliah berhasil diambil");
-  } catch (error: any) {
-    return errorResponse(error.message || "Gagal mengambil data mata kuliah", 500);
+  } catch (error) {
+    return serverError(error);
   }
 }
 
-export async function PUT(
-  request: Request,
-  props: { params: Promise<{ id: string }> }
-) {
+export async function PUT(request: Request, { params }: RouteContext) {
   try {
-    const params = await Promise.resolve(props.params);
-    const { id } = params;
-    const body = await request.json();
+    const { id } = await params;
+    const parsed = await readJsonBody(request);
+    if (!parsed.ok) return parsed.response;
 
-    if (body.courseCode !== undefined && !body.courseCode.trim()) {
-      return errorResponse("Kode mata kuliah tidak boleh kosong", 400);
-    }
-    if (body.courseName !== undefined && !body.courseName.trim()) {
-      return errorResponse("Nama mata kuliah tidak boleh kosong", 400);
-    }
-    if (body.semester !== undefined && !body.semester.trim()) {
-      return errorResponse("Semester tidak boleh kosong", 400);
+    const validation = validateCourseUpdate(parsed.body);
+    if (!validation.isValid) {
+      return errorResponse(validation.error, 400);
     }
 
-    const result = store.updateCourse(id, body);
+    const result = store.updateCourse(id, validation.data);
     if (!result.success) {
-      return errorResponse(result.error || "Gagal memperbarui mata kuliah", result.status || 400);
+      return errorResponse(result.error || "Gagal memperbarui mata kuliah", result.status);
     }
 
     return successResponse(result.data, "Mata kuliah berhasil diperbarui", 200);
-  } catch (error: any) {
-    return errorResponse(error.message || "Terjadi kesalahan saat memproses request", 500);
+  } catch (error) {
+    return serverError(error);
   }
 }
 
-export async function DELETE(
-  request: Request,
-  props: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
-    const params = await Promise.resolve(props.params);
-    const { id } = params;
-
+    const { id } = await params;
     const result = store.deleteCourse(id);
     if (!result.success) {
-      return errorResponse(result.error || "Gagal menghapus mata kuliah", result.status || 400);
+      return errorResponse(result.error || "Gagal menghapus mata kuliah", result.status);
     }
 
     return successResponse(null, "Mata kuliah berhasil dihapus", 200);
-  } catch (error: any) {
-    return errorResponse(error.message || "Terjadi kesalahan saat memproses request", 500);
+  } catch (error) {
+    return serverError(error);
   }
 }

@@ -1,79 +1,59 @@
 import { store } from "@/lib/store";
-import { successResponse, errorResponse } from "@/lib/api-response";
+import { validateTaskUpdate } from "@/lib/validations";
+import { readJsonBody } from "@/lib/request";
+import { successResponse, errorResponse, serverError } from "@/lib/api-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(
-  request: Request,
-  props: { params: Promise<{ id: string }> }
-) {
-  try {
-    const params = await Promise.resolve(props.params);
-    const { id } = params;
+type RouteContext = { params: Promise<{ id: string }> };
 
+export async function GET(_request: Request, { params }: RouteContext) {
+  try {
+    const { id } = await params;
     const task = store.getTaskById(id);
     if (!task) {
       return errorResponse("Tugas tidak ditemukan", 404);
     }
 
     return successResponse(task, "Detail tugas berhasil diambil");
-  } catch (error: any) {
-    return errorResponse(error.message || "Gagal mengambil data tugas", 500);
+  } catch (error) {
+    return serverError(error);
   }
 }
 
-export async function PUT(
-  request: Request,
-  props: { params: Promise<{ id: string }> }
-) {
+export async function PUT(request: Request, { params }: RouteContext) {
   try {
-    const params = await Promise.resolve(props.params);
-    const { id } = params;
-    const body = await request.json();
+    const { id } = await params;
+    const parsed = await readJsonBody(request);
+    if (!parsed.ok) return parsed.response;
 
-    if (body.title !== undefined && !body.title.trim()) {
-      return errorResponse("Judul tugas tidak boleh kosong", 400);
-    }
-    if (body.deadline !== undefined) {
-      const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-      if (!dateRegex.test(body.deadline) || isNaN(Date.parse(body.deadline))) {
-        return errorResponse("Format deadline tidak valid (gunakan format YYYY-MM-DD)", 400);
-      }
-    }
-    if (body.priority && !["Low", "Medium", "High"].includes(body.priority)) {
-      return errorResponse("Prioritas harus salah satu dari: Low, Medium, High", 400);
-    }
-    if (body.status && !["Todo", "In Progress", "Done"].includes(body.status)) {
-      return errorResponse("Status harus salah satu dari: Todo, In Progress, Done", 400);
+    const validation = validateTaskUpdate(parsed.body);
+    if (!validation.isValid) {
+      return errorResponse(validation.error, 400);
     }
 
-    const result = store.updateTask(id, body);
+    const result = store.updateTask(id, validation.data);
     if (!result.success) {
-      return errorResponse(result.error || "Gagal memperbarui tugas", result.status || 400);
+      return errorResponse(result.error || "Gagal memperbarui tugas", result.status);
     }
 
     return successResponse(result.data, "Tugas berhasil diperbarui", 200);
-  } catch (error: any) {
-    return errorResponse(error.message || "Terjadi kesalahan saat memproses request", 500);
+  } catch (error) {
+    return serverError(error);
   }
 }
 
-export async function DELETE(
-  request: Request,
-  props: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
-    const params = await Promise.resolve(props.params);
-    const { id } = params;
-
+    const { id } = await params;
     const result = store.deleteTask(id);
     if (!result.success) {
-      return errorResponse(result.error || "Gagal menghapus tugas", result.status || 400);
+      return errorResponse(result.error || "Gagal menghapus tugas", result.status);
     }
 
     return successResponse(null, "Tugas dan seluruh subtugas terkait berhasil dihapus", 200);
-  } catch (error: any) {
-    return errorResponse(error.message || "Terjadi kesalahan saat memproses request", 500);
+  } catch (error) {
+    return serverError(error);
   }
 }

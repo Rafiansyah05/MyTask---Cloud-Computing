@@ -1,55 +1,44 @@
 import { store } from "@/lib/store";
-import { validateSubtaskInput } from "@/lib/validations";
-import { successResponse, errorResponse } from "@/lib/api-response";
+import { validateSubtaskCreate } from "@/lib/validations";
+import { readJsonBody } from "@/lib/request";
+import { successResponse, errorResponse, serverError } from "@/lib/api-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(
-  request: Request,
-  props: { params: Promise<{ id: string }> }
-) {
-  try {
-    const params = await Promise.resolve(props.params);
-    const taskId = params.id;
+type RouteContext = { params: Promise<{ id: string }> };
 
-    const task = store.getTaskById(taskId);
-    if (!task) {
+export async function GET(_request: Request, { params }: RouteContext) {
+  try {
+    const { id: taskId } = await params;
+    if (!store.getTaskById(taskId)) {
       return errorResponse("Tugas induk tidak ditemukan", 404);
     }
 
-    const subtasks = store.getSubtasksByTaskId(taskId);
-    return successResponse(subtasks, "Daftar subtugas berhasil diambil");
-  } catch (error: any) {
-    return errorResponse(error.message || "Gagal mengambil data subtugas", 500);
+    return successResponse(store.getSubtasksByTaskId(taskId), "Daftar subtugas berhasil diambil");
+  } catch (error) {
+    return serverError(error);
   }
 }
 
-export async function POST(
-  request: Request,
-  props: { params: Promise<{ id: string }> }
-) {
+export async function POST(request: Request, { params }: RouteContext) {
   try {
-    const params = await Promise.resolve(props.params);
-    const taskId = params.id;
-    const body = await request.json();
+    const { id: taskId } = await params;
+    const parsed = await readJsonBody(request);
+    if (!parsed.ok) return parsed.response;
 
-    const validation = validateSubtaskInput(body);
+    const validation = validateSubtaskCreate(parsed.body);
     if (!validation.isValid) {
-      return errorResponse(validation.error || "Data subtugas tidak valid", 400);
+      return errorResponse(validation.error, 400);
     }
 
-    const result = store.createSubtask(taskId, {
-      title: body.title,
-      status: body.status,
-    });
-
+    const result = store.createSubtask(taskId, validation.data);
     if (!result.success) {
-      return errorResponse(result.error || "Gagal menambahkan subtugas", result.status || 400);
+      return errorResponse(result.error || "Gagal menambahkan subtugas", result.status);
     }
 
     return successResponse(result.data, "Subtugas berhasil ditambahkan", 201);
-  } catch (error: any) {
-    return errorResponse(error.message || "Terjadi kesalahan saat memproses request", 500);
+  } catch (error) {
+    return serverError(error);
   }
 }

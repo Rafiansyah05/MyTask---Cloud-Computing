@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Calendar, Clock, AlertTriangle, ArrowRight } from "lucide-react";
-import { api } from "@/lib/api-client";
+import { api, getErrorMessage } from "@/lib/api-client";
 import { UpcomingDeadlineTask } from "@/types";
 import { Alert } from "@/components/ui/Alert";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -24,8 +24,8 @@ export default function DeadlinesPage() {
       setError(null);
       const dashboard = await api.getDashboard();
       setDeadlines(dashboard.upcomingDeadlines);
-    } catch (err: any) {
-      setError(err.message || "Gagal memuat data deadline");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal memuat data deadline"));
     } finally {
       setLoading(false);
     }

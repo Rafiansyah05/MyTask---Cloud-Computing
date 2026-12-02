@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Search, Plus, Calendar, ArrowRight, CheckCircle2, Clock, AlertTriangle } from "lucide-react";
-import { api } from "@/lib/api-client";
+import { api, getErrorMessage } from "@/lib/api-client";
 import { DashboardSummary } from "@/types";
 import { Alert } from "@/components/ui/Alert";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -23,8 +23,8 @@ export default function DashboardPage() {
       setError(null);
       const res = await api.getDashboard();
       setData(res);
-    } catch (err: any) {
-      setError(err.message || "Gagal memuat data dashboard");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal memuat data dashboard"));
     } finally {
       setLoading(false);
     }

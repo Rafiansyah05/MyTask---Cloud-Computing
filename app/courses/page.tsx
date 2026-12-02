@@ -13,7 +13,7 @@ import {
   Eye,
   Calendar,
 } from "lucide-react";
-import { api } from "@/lib/api-client";
+import { api, getErrorMessage } from "@/lib/api-client";
 import { Course, TaskWithDetails } from "@/types";
 import { Modal } from "@/components/ui/Modal";
 import { ModalActions } from "@/components/ui/ModalActions";
@@ -67,8 +67,8 @@ export default function CoursesPage() {
       setError(null);
       const res = await api.getCourses();
       setCourses(res);
-    } catch (err: any) {
-      setError(err.message || "Gagal memuat daftar mata kuliah");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal memuat daftar mata kuliah"));
     } finally {
       setLoading(false);
     }
@@ -144,8 +144,8 @@ export default function CoursesPage() {
       }
       setIsFormModalOpen(false);
       await fetchCourses();
-    } catch (err: any) {
-      setFormError(err.message || "Gagal menyimpan mata kuliah");
+    } catch (err: unknown) {
+      setFormError(getErrorMessage(err, "Gagal menyimpan mata kuliah"));
     } finally {
       setFormSubmitting(false);
     }
@@ -162,8 +162,8 @@ export default function CoursesPage() {
       });
       setCourseToDelete(null);
       await fetchCourses();
-    } catch (err: any) {
-      setError(err.message || "Gagal menghapus mata kuliah");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal menghapus mata kuliah"));
     } finally {
       setIsDeleting(false);
     }

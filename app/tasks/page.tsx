@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, Suspense } from "react";
+import React, { useCallback, useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Plus,
@@ -10,7 +10,7 @@ import {
   Trash2,
   ArrowRight,
 } from "lucide-react";
-import { api } from "@/lib/api-client";
+import { api, getErrorMessage } from "@/lib/api-client";
 import { Course, TaskWithDetails, TaskPriority, TaskStatus } from "@/types";
 import { Modal } from "@/components/ui/Modal";
 import { ModalActions } from "@/components/ui/ModalActions";
@@ -67,7 +67,7 @@ function TasksContent() {
   const [taskToDelete, setTaskToDelete] = useState<TaskWithDetails | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -80,16 +80,16 @@ function TasksContent() {
       ]);
       setCourses(coursesData);
       setTasks(tasksData);
-    } catch (err: any) {
-      setError(err.message || "Gagal memuat data tugas");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal memuat data tugas"));
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedCourseId, selectedPriority]);
 
   useEffect(() => {
     loadData();
-  }, [selectedCourseId, selectedPriority]);
+  }, [loadData]);
 
   const openAddModal = (defaultStatus: TaskStatus = "Todo") => {
     setEditingTask(null);
@@ -150,8 +150,8 @@ function TasksContent() {
       }
       setIsFormModalOpen(false);
       await loadData();
-    } catch (err: any) {
-      setFormError(err.message || "Terjadi kesalahan saat menyimpan tugas");
+    } catch (err: unknown) {
+      setFormError(getErrorMessage(err, "Terjadi kesalahan saat menyimpan tugas"));
     } finally {
       setFormSubmitting(false);
     }
@@ -175,12 +175,12 @@ function TasksContent() {
         type: "success",
         message: `Status "${task.title}" dipindahkan ke ${newStatus}.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       // Revert on failure
       setTasks((prev) =>
         prev.map((t) => (t.id === task.id ? { ...t, status: prevStatus } : t))
       );
-      setError(err.message || "Gagal mengubah status tugas");
+      setError(getErrorMessage(err, "Gagal mengubah status tugas"));
     }
   };
 
@@ -195,8 +195,8 @@ function TasksContent() {
       });
       setTaskToDelete(null);
       await loadData();
-    } catch (err: any) {
-      setError(err.message || "Gagal menghapus tugas");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal menghapus tugas"));
     } finally {
       setIsDeleting(false);
     }

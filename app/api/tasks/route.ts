@@ -1,6 +1,7 @@
 import { store } from "@/lib/store";
-import { validateTaskInput } from "@/lib/validations";
-import { successResponse, errorResponse } from "@/lib/api-response";
+import { validateTaskCreate } from "@/lib/validations";
+import { readJsonBody } from "@/lib/request";
+import { successResponse, errorResponse, serverError } from "@/lib/api-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,34 +15,28 @@ export async function GET(request: Request) {
 
     const tasks = store.getTasks({ courseId, status, priority });
     return successResponse(tasks, "Daftar tugas berhasil diambil");
-  } catch (error: any) {
-    return errorResponse(error.message || "Gagal mengambil data tugas", 500);
+  } catch (error) {
+    return serverError(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const validation = validateTaskInput(body);
+    const parsed = await readJsonBody(request);
+    if (!parsed.ok) return parsed.response;
+
+    const validation = validateTaskCreate(parsed.body);
     if (!validation.isValid) {
-      return errorResponse(validation.error || "Data tugas tidak valid", 400);
+      return errorResponse(validation.error, 400);
     }
 
-    const result = store.createTask({
-      courseId: body.courseId,
-      title: body.title,
-      description: body.description,
-      deadline: body.deadline,
-      priority: body.priority,
-      status: body.status,
-    });
-
+    const result = store.createTask(validation.data);
     if (!result.success) {
-      return errorResponse(result.error || "Gagal menambahkan tugas", result.status || 400);
+      return errorResponse(result.error || "Gagal menambahkan tugas", result.status);
     }
 
     return successResponse(result.data, "Tugas berhasil ditambahkan", 201);
-  } catch (error: any) {
-    return errorResponse(error.message || "Terjadi kesalahan saat memproses request", 500);
+  } catch (error) {
+    return serverError(error);
   }
 }

@@ -1,51 +1,45 @@
 import { store } from "@/lib/store";
-import { successResponse, errorResponse } from "@/lib/api-response";
+import { validateSubtaskUpdate } from "@/lib/validations";
+import { readJsonBody } from "@/lib/request";
+import { successResponse, errorResponse, serverError } from "@/lib/api-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function PUT(
-  request: Request,
-  props: { params: Promise<{ id: string }> }
-) {
+type RouteContext = { params: Promise<{ id: string }> };
+
+export async function PUT(request: Request, { params }: RouteContext) {
   try {
-    const params = await Promise.resolve(props.params);
-    const { id } = params;
-    const body = await request.json();
+    const { id } = await params;
+    const parsed = await readJsonBody(request);
+    if (!parsed.ok) return parsed.response;
 
-    if (body.title !== undefined && !body.title.trim()) {
-      return errorResponse("Judul subtugas tidak boleh kosong", 400);
-    }
-    if (body.status && !["Todo", "Done"].includes(body.status)) {
-      return errorResponse("Status subtugas harus salah satu dari: Todo atau Done", 400);
+    const validation = validateSubtaskUpdate(parsed.body);
+    if (!validation.isValid) {
+      return errorResponse(validation.error, 400);
     }
 
-    const result = store.updateSubtask(id, body);
+    const result = store.updateSubtask(id, validation.data);
     if (!result.success) {
-      return errorResponse(result.error || "Gagal memperbarui subtugas", result.status || 400);
+      return errorResponse(result.error || "Gagal memperbarui subtugas", result.status);
     }
 
     return successResponse(result.data, "Subtugas berhasil diperbarui", 200);
-  } catch (error: any) {
-    return errorResponse(error.message || "Terjadi kesalahan saat memproses request", 500);
+  } catch (error) {
+    return serverError(error);
   }
 }
 
-export async function DELETE(
-  request: Request,
-  props: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
-    const params = await Promise.resolve(props.params);
-    const { id } = params;
-
+    const { id } = await params;
     const result = store.deleteSubtask(id);
     if (!result.success) {
-      return errorResponse(result.error || "Gagal menghapus subtugas", result.status || 400);
+      return errorResponse(result.error || "Gagal menghapus subtugas", result.status);
     }
 
     return successResponse(null, "Subtugas berhasil dihapus", 200);
-  } catch (error: any) {
-    return errorResponse(error.message || "Terjadi kesalahan saat memproses request", 500);
+  } catch (error) {
+    return serverError(error);
   }
 }

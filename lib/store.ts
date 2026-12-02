@@ -1,24 +1,83 @@
-import { Course, Task, Subtask, TaskWithDetails, DashboardSummary, UpcomingDeadlineTask } from "@/types";
-import { initialCourses, initialTasks, initialSubtasks } from "./seed";
+import fs from "fs";
+import path from "path";
 import crypto from "crypto";
+import { Course, Task, Subtask, TaskWithDetails, DashboardSummary, UpcomingDeadlineTask, TaskPriority, TaskStatus, SubtaskStatus } from "@/types";
+import { initialCourses, initialTasks, initialSubtasks } from "./seed";
 
-class MemoryStore {
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(process.cwd(), "data");
+const DATA_FILE = path.join(DATA_DIR, "mytask.json");
+
+type Database = {
+  courses: Course[];
+  tasks: Task[];
+  subtasks: Subtask[];
+};
+
+type Result<T = undefined> = {
+  success: boolean;
+  data?: T;
+  error?: string;
+  status?: number;
+};
+
+function isDatabase(value: unknown): value is Database {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return Array.isArray(candidate.courses) && Array.isArray(candidate.tasks) && Array.isArray(candidate.subtasks);
+}
+
+function readDatabaseFile(): Database | null {
+  if (!fs.existsSync(DATA_FILE)) return null;
+  const parsed: unknown = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+  if (!isDatabase(parsed)) {
+    throw new Error(`Format data tidak valid: ${DATA_FILE}`);
+  }
+  return parsed;
+}
+
+function toLocalMidnight(isoDate: string): number {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Date(year, month - 1, day).getTime();
+}
+
+class JsonStore {
   private courses: Course[] = [];
   private tasks: Task[] = [];
   private subtasks: Subtask[] = [];
 
   constructor() {
-    this.init();
+    const saved = readDatabaseFile();
+    if (saved) {
+      this.courses = saved.courses;
+      this.tasks = saved.tasks;
+      this.subtasks = saved.subtasks;
+    } else {
+      this.courses = structuredClone(initialCourses);
+      this.tasks = structuredClone(initialTasks);
+      this.subtasks = structuredClone(initialSubtasks);
+      this.persist();
+    }
   }
 
-  public init() {
-    // Deep clone initial seed data to prevent mutations to base seed objects
-    this.courses = JSON.parse(JSON.stringify(initialCourses));
-    this.tasks = JSON.parse(JSON.stringify(initialTasks));
-    this.subtasks = JSON.parse(JSON.stringify(initialSubtasks));
+  private persist(): void {
+    const payload: Database = {
+      courses: this.courses,
+      tasks: this.tasks,
+      subtasks: this.subtasks,
+    };
+
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const tempFile = `${DATA_FILE}.tmp`;
+      fs.writeFileSync(tempFile, JSON.stringify(payload, null, 2), "utf8");
+      fs.renameSync(tempFile, DATA_FILE);
+    } catch (error) {
+      console.error(`Gagal menyimpan data ke ${DATA_FILE}. Perubahan hanya tersimpan di memori.`, error);
+    }
   }
 
-  // ================= COURSES =================
   public getCourses(): Course[] {
     return [...this.courses].sort((a, b) => a.courseCode.localeCompare(b.courseCode));
   }
@@ -39,7 +98,7 @@ class MemoryStore {
     courseName: string;
     lecturer?: string;
     semester: string;
-  }): { success: boolean; data?: Course; error?: string; status?: number } {
+  }): Result<Course> & { status: number } {
     const trimmedCode = payload.courseCode.trim();
     if (this.getCourseByCode(trimmedCode)) {
       return {
@@ -61,6 +120,7 @@ class MemoryStore {
     };
 
     this.courses.push(newCourse);
+    this.persist();
     return { success: true, data: { ...newCourse }, status: 201 };
   }
 
@@ -72,7 +132,7 @@ class MemoryStore {
       lecturer?: string;
       semester?: string;
     }
-  ): { success: boolean; data?: Course; error?: string; status?: number } {
+  ): Result<Course> & { status: number } {
     const index = this.courses.findIndex((c) => c.id === id);
     if (index === -1) {
       return { success: false, error: "Mata kuliah tidak ditemukan", status: 404 };
@@ -101,16 +161,16 @@ class MemoryStore {
     };
 
     this.courses[index] = updated;
+    this.persist();
     return { success: true, data: { ...updated }, status: 200 };
   }
 
-  public deleteCourse(id: string): { success: boolean; error?: string; status?: number } {
+  public deleteCourse(id: string): Result & { status: number } {
     const course = this.getCourseById(id);
     if (!course) {
       return { success: false, error: "Mata kuliah tidak ditemukan", status: 404 };
     }
 
-    // Business rule: Course with tasks cannot be deleted
     const hasTasks = this.tasks.some((t) => t.courseId === id);
     if (hasTasks) {
       return {
@@ -121,10 +181,10 @@ class MemoryStore {
     }
 
     this.courses = this.courses.filter((c) => c.id !== id);
+    this.persist();
     return { success: true, status: 200 };
   }
 
-  // ================= TASKS =================
   public getTasks(filters?: { courseId?: string; status?: string; priority?: string }): TaskWithDetails[] {
     let result = [...this.tasks];
 
@@ -138,10 +198,9 @@ class MemoryStore {
       result = result.filter((t) => t.priority === filters.priority);
     }
 
-    // Map each task with course and subtasks information
     return result
       .map((t) => this.enrichTask(t))
-      .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime());
+      .sort((a, b) => toLocalMidnight(a.deadline) - toLocalMidnight(b.deadline));
   }
 
   public getTaskById(id: string): TaskWithDetails | null {
@@ -155,10 +214,9 @@ class MemoryStore {
     title: string;
     description?: string;
     deadline: string;
-    priority?: "Low" | "Medium" | "High";
-    status?: "Todo" | "In Progress" | "Done";
-  }): { success: boolean; data?: TaskWithDetails; error?: string; status?: number } {
-    // Validate course exists
+    priority?: TaskPriority;
+    status?: TaskStatus;
+  }): Result<TaskWithDetails> & { status: number } {
     const course = this.getCourseById(payload.courseId);
     if (!course) {
       return { success: false, error: "Mata kuliah terkait tidak ditemukan", status: 400 };
@@ -178,6 +236,7 @@ class MemoryStore {
     };
 
     this.tasks.push(newTask);
+    this.persist();
     return { success: true, data: this.enrichTask(newTask), status: 201 };
   }
 
@@ -188,10 +247,10 @@ class MemoryStore {
       title?: string;
       description?: string;
       deadline?: string;
-      priority?: "Low" | "Medium" | "High";
-      status?: "Todo" | "In Progress" | "Done";
+      priority?: TaskPriority;
+      status?: TaskStatus;
     }
-  ): { success: boolean; data?: TaskWithDetails; error?: string; status?: number } {
+  ): Result<TaskWithDetails> & { status: number } {
     const index = this.tasks.findIndex((t) => t.id === id);
     if (index === -1) {
       return { success: false, error: "Tugas tidak ditemukan", status: 404 };
@@ -217,23 +276,22 @@ class MemoryStore {
     };
 
     this.tasks[index] = updated;
+    this.persist();
     return { success: true, data: this.enrichTask(updated), status: 200 };
   }
 
-  public deleteTask(id: string): { success: boolean; error?: string; status?: number } {
+  public deleteTask(id: string): Result & { status: number } {
     const index = this.tasks.findIndex((t) => t.id === id);
     if (index === -1) {
       return { success: false, error: "Tugas tidak ditemukan", status: 404 };
     }
 
-    // Cascade delete: remove all subtasks belonging to this task
     this.subtasks = this.subtasks.filter((s) => s.taskId !== id);
     this.tasks.splice(index, 1);
-
+    this.persist();
     return { success: true, status: 200 };
   }
 
-  // ================= SUBTASKS =================
   public getSubtasksByTaskId(taskId: string): Subtask[] {
     return this.subtasks
       .filter((s) => s.taskId === taskId)
@@ -250,9 +308,9 @@ class MemoryStore {
     taskId: string,
     payload: {
       title: string;
-      status?: "Todo" | "Done";
+      status?: SubtaskStatus;
     }
-  ): { success: boolean; data?: Subtask; error?: string; status?: number } {
+  ): Result<Subtask> & { status: number } {
     const task = this.tasks.find((t) => t.id === taskId);
     if (!task) {
       return { success: false, error: "Tugas induk tidak ditemukan", status: 404 };
@@ -269,6 +327,7 @@ class MemoryStore {
     };
 
     this.subtasks.push(newSubtask);
+    this.persist();
     return { success: true, data: { ...newSubtask }, status: 201 };
   }
 
@@ -276,9 +335,9 @@ class MemoryStore {
     id: string,
     payload: {
       title?: string;
-      status?: "Todo" | "Done";
+      status?: SubtaskStatus;
     }
-  ): { success: boolean; data?: Subtask; error?: string; status?: number } {
+  ): Result<Subtask> & { status: number } {
     const index = this.subtasks.findIndex((s) => s.id === id);
     if (index === -1) {
       return { success: false, error: "Subtugas tidak ditemukan", status: 404 };
@@ -293,20 +352,21 @@ class MemoryStore {
     };
 
     this.subtasks[index] = updated;
+    this.persist();
     return { success: true, data: { ...updated }, status: 200 };
   }
 
-  public deleteSubtask(id: string): { success: boolean; error?: string; status?: number } {
+  public deleteSubtask(id: string): Result & { status: number } {
     const index = this.subtasks.findIndex((s) => s.id === id);
     if (index === -1) {
       return { success: false, error: "Subtugas tidak ditemukan", status: 404 };
     }
 
     this.subtasks.splice(index, 1);
+    this.persist();
     return { success: true, status: 200 };
   }
 
-  // ================= DASHBOARD & DEADLINES =================
   public getDashboardSummary(): DashboardSummary {
     const totalCourses = this.courses.length;
     const totalTasks = this.tasks.length;
@@ -346,24 +406,15 @@ class MemoryStore {
 
   public getUpcomingDeadlines(): UpcomingDeadlineTask[] {
     const today = new Date();
-    // Normalize to midnight UTC/local for clean day comparison
     const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
 
-    // Only tasks that are NOT "Done"
     const pendingTasks = this.tasks.filter((t) => t.status !== "Done");
 
     return pendingTasks
       .map((t) => {
         const course = this.courses.find((c) => c.id === t.courseId);
-        const deadlineDate = new Date(t.deadline);
-        const deadlineMidnight = new Date(
-          deadlineDate.getFullYear(),
-          deadlineDate.getMonth(),
-          deadlineDate.getDate()
-        ).getTime();
-
-        const diffTime = deadlineMidnight - startOfToday;
-        const daysRemaining = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        const diffTime = toLocalMidnight(t.deadline) - startOfToday;
+        const daysRemaining = Math.round(diffTime / (1000 * 60 * 60 * 24));
 
         const isOverdue = daysRemaining < 0;
         const isDueSoon = daysRemaining >= 0 && daysRemaining <= 3;
@@ -377,10 +428,9 @@ class MemoryStore {
           daysRemaining,
         };
       })
-      .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime());
+      .sort((a, b) => toLocalMidnight(a.deadline) - toLocalMidnight(b.deadline));
   }
 
-  // ================= HELPER =================
   private enrichTask(task: Task): TaskWithDetails {
     const course = this.courses.find((c) => c.id === task.courseId);
     const subtasks = this.subtasks.filter((s) => s.taskId === task.id);
@@ -400,11 +450,10 @@ class MemoryStore {
   }
 }
 
-// Global singleton pattern safe for Next.js hot reload
-const globalForStore = globalThis as unknown as { memoryStore?: MemoryStore };
+const globalForStore = globalThis as unknown as { jsonStore?: JsonStore };
 
-export const store = globalForStore.memoryStore ?? new MemoryStore();
+export const store = globalForStore.jsonStore ?? new JsonStore();
 
 if (process.env.NODE_ENV !== "production") {
-  globalForStore.memoryStore = store;
+  globalForStore.jsonStore = store;
 }

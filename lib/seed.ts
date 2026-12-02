@@ -39,14 +39,13 @@ export const initialCourses: Course[] = [
   },
 ];
 
-// Helper to generate ISO date strings relative to current date (e.g. November 2026)
 export const initialTasks: Task[] = [
   {
     id: "task-1",
     courseId: "course-1",
     title: "Implementasi Aplikasi Cloud MyTask (Tugas 9)",
     description: "Membuat aplikasi web Next.js App Router dengan Node.js runtime, in-memory store, arsitektur bersih, dan responsive UI.",
-    deadline: "2026-11-16", // Tomorrow / Due soon
+    deadline: "2026-11-16",
     priority: "High",
     status: "In Progress",
     createdAt: "2026-11-10T10:00:00.000Z",
@@ -57,7 +56,7 @@ export const initialTasks: Task[] = [
     courseId: "course-1",
     title: "Laporan Arsitektur Microservices di GCP",
     description: "Menyusun analisis perbandingan arsitektur Cloud Run vs Kubernetes Engine (GKE) untuk tugas komputasi awan.",
-    deadline: "2026-11-14", // Yesterday / Overdue
+    deadline: "2026-11-14",
     priority: "High",
     status: "Todo",
     createdAt: "2026-11-05T08:00:00.000Z",
@@ -68,7 +67,7 @@ export const initialTasks: Task[] = [
     courseId: "course-2",
     title: "Perancangan Diagram UML & Clean Architecture",
     description: "Membuat Class Diagram, Sequence Diagram, dan perancangan use case modul otentikasi dan pembayaran.",
-    deadline: "2026-11-17", // In 2 days / Due soon
+    deadline: "2026-11-17",
     priority: "Medium",
     status: "Todo",
     createdAt: "2026-11-08T11:00:00.000Z",
@@ -79,7 +78,7 @@ export const initialTasks: Task[] = [
     courseId: "course-3",
     title: "Eksperimen Model Klasifikasi Citra CNN",
     description: "Melatih model transfer learning ResNet50 pada dataset CIFAR-10 dan mengevaluasi confusion matrix.",
-    deadline: "2026-11-22", // Next week
+    deadline: "2026-11-22",
     priority: "Medium",
     status: "Todo",
     createdAt: "2026-11-09T13:00:00.000Z",
@@ -90,7 +89,7 @@ export const initialTasks: Task[] = [
     courseId: "course-4",
     title: "Simulasi Serangan Penetrasi Jaringan Wireshark",
     description: "Analisis paket ARP spoofing dan brute-force SSH menggunakan Wireshark serta menyusun dokumen mitigasi.",
-    deadline: "2026-11-25", // In 10 days
+    deadline: "2026-11-25",
     priority: "Low",
     status: "Todo",
     createdAt: "2026-11-11T09:30:00.000Z",
